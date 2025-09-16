@@ -329,6 +329,7 @@ pub const PROTOCOL_VERSION: u32 = PROTOCOL_VERSION_V1;
 ///
 /// Note that the older ones might not be fully supported.
 const PROTOCOL_VERSION_V1: u32 = 0x0000_0001;
+const PROTOCOL_VERSION_V2: u32 = 0x6b3343cf;
 const PROTOCOL_VERSION_DRAFT27: u32 = 0xff00_001b;
 const PROTOCOL_VERSION_DRAFT28: u32 = 0xff00_001c;
 const PROTOCOL_VERSION_DRAFT29: u32 = 0xff00_001d;
@@ -1318,6 +1319,7 @@ pub fn version_is_supported(version: u32) -> bool {
     matches!(
         version,
         PROTOCOL_VERSION_V1 |
+            PROTOCOL_VERSION_V2 |
             PROTOCOL_VERSION_DRAFT27 |
             PROTOCOL_VERSION_DRAFT28 |
             PROTOCOL_VERSION_DRAFT29
