@@ -333,6 +333,11 @@ const PROTOCOL_VERSION_V2: u32 = 0x6b3343cf;
 const PROTOCOL_VERSION_DRAFT27: u32 = 0xff00_001b;
 const PROTOCOL_VERSION_DRAFT28: u32 = 0xff00_001c;
 const PROTOCOL_VERSION_DRAFT29: u32 = 0xff00_001d;
+const PROTOCOL_VERSION_DRAFT22: u32 = 0xff00_0016;
+const PROTOCOL_VERSION_DRAFT23: u32 = 0xff00_0017;
+const PROTOCOL_VERSION_Q50: u32 = 0x51303530;
+const PROTOCOL_VERSION_T50: u32 = 0x54303530;
+const PROTOCOL_VERSION_T51: u32 = 0x54303531;
 
 /// The maximum length of a connection ID.
 pub const MAX_CONN_ID_LEN: usize = crate::packet::MAX_CID_LEN as usize;
@@ -1322,7 +1327,12 @@ pub fn version_is_supported(version: u32) -> bool {
             PROTOCOL_VERSION_V2 |
             PROTOCOL_VERSION_DRAFT27 |
             PROTOCOL_VERSION_DRAFT28 |
-            PROTOCOL_VERSION_DRAFT29
+            PROTOCOL_VERSION_DRAFT29 |
+            PROTOCOL_VERSION_DRAFT22 |
+            PROTOCOL_VERSION_DRAFT23 |
+            PROTOCOL_VERSION_Q50 |
+            PROTOCOL_VERSION_T50 |
+            PROTOCOL_VERSION_T51
     )
 }
 

@@ -365,9 +365,9 @@ pub fn derive_initial_key_material(
     let mut client_hp_key = vec![0; key_len];
 
     derive_client_initial_secret(&initial_secret, &mut secret)?;
-    derive_pkt_key_versioned(aead, &secret, &mut client_key, version)?;
-    derive_pkt_iv_versioned(aead, &secret, &mut client_iv, version)?;
-    derive_hdr_key_versioned(aead, &secret, &mut client_hp_key, version)?;
+    derive_pkt_key(aead, &secret, &mut client_key)?;
+    derive_pkt_iv(aead, &secret, &mut client_iv)?;
+    derive_hdr_key(aead, &secret, &mut client_hp_key)?;
 
     // Server.
     let mut server_key = vec![0; key_len];
@@ -375,9 +375,9 @@ pub fn derive_initial_key_material(
     let mut server_hp_key = vec![0; key_len];
 
     derive_server_initial_secret(&initial_secret, &mut secret)?;
-    derive_pkt_key_versioned(aead, &secret, &mut server_key, version)?;
-    derive_pkt_iv_versioned(aead, &secret, &mut server_iv, version)?;
-    derive_hdr_key_versioned(aead, &secret, &mut server_hp_key, version)?;
+    derive_pkt_key(aead, &secret, &mut server_key)?;
+    derive_pkt_iv(aead, &secret, &mut server_iv)?;
+    derive_hdr_key(aead, &secret, &mut server_hp_key)?;
 
     let (open, seal) = if is_server {
         (
@@ -415,7 +415,42 @@ fn derive_initial_secret(secret: &[u8], version: u32) -> hkdf::Prk {
         0x2b, 0xb4, 0x63, 0x65, 0xbe, 0xf9, 0xf5, 0x02,
     ];
 
+    const INITIAL_SALT_DRAFT23: [u8; 20] = [
+        0xc3, 0xee, 0xf7, 0x12, 0xc7, 0x2e, 0xbb, 0x5a, 0x11, 0xa7, 0xd2, 0x43,
+        0x2b, 0xb4, 0x63, 0x65, 0xbe, 0xf9, 0xf5, 0x02,
+    ];
+
+    const INITIAL_SALT_DRAFT22: [u8; 20] = [
+        0x7f, 0xbc, 0xdb, 0x0e, 0x7c, 0x66, 0xbb, 0xe9, 0x19, 0x3a, 0x96, 0xcd,
+        0x21, 0x51, 0x9e, 0xbd, 0x7a, 0x02, 0x64, 0x4a,
+    ];
+
+    const INITIAL_SALT_Q50: [u8; 20] = [
+        0x50, 0x45, 0x74, 0xef, 0xd0, 0x66, 0xfe, 0x2f, 0x9d, 0x94, 0x5a, 0xfc,
+        0xdb, 0x58, 0x94, 0x6a, 0x84, 0x61, 0x35, 0xca,
+    ];
+
+    const INITIAL_SALT_T50: [u8; 20] = [
+        0x7f, 0xf5, 0x79, 0xe5, 0xac, 0xd0, 0x72, 0x91, 0x55, 0x80, 0x30, 0x4c,
+        0x43, 0xa2, 0x36, 0x7c, 0x60, 0x48, 0x83, 0x10,
+    ];
+
+    const INITIAL_SALT_T51: [u8; 20] = [
+        0x7a, 0x4e, 0xde, 0xf4, 0xe7, 0xcc, 0xee, 0x5f, 0xa4, 0x50, 0x6c, 0x19,
+        0x12, 0xa9, 0x61, 0x71, 0x42, 0x53, 0x92, 0x15,
+    ];
+
     let salt = match version {
+        crate::PROTOCOL_VERSION_Q50 => &INITIAL_SALT_Q50,
+        
+        crate::PROTOCOL_VERSION_T50 => &INITIAL_SALT_T50,
+        
+        crate::PROTOCOL_VERSION_T51 => &INITIAL_SALT_T51,
+        
+        crate::PROTOCOL_VERSION_DRAFT22 => &INITIAL_SALT_DRAFT22,
+        
+        crate::PROTOCOL_VERSION_DRAFT23 => &INITIAL_SALT_DRAFT23,
+        
         crate::PROTOCOL_VERSION_DRAFT27 | crate::PROTOCOL_VERSION_DRAFT28 =>
             &INITIAL_SALT_DRAFT27,
 
@@ -449,7 +484,7 @@ pub fn derive_hdr_key(
 pub fn derive_hdr_key_versioned(
     aead: Algorithm, secret: &[u8], out: &mut [u8], version: u32,
 ) -> Result<()> {
-    let label = if version == crate::PROTOCOL_VERSION_V2 {
+    let label: &[u8] = if version == crate::PROTOCOL_VERSION_V2 {
         b"quicv2 hp"
     } else {
         b"quic hp"
@@ -474,7 +509,7 @@ pub fn derive_pkt_key(
 pub fn derive_pkt_key_versioned(
     aead: Algorithm, secret: &[u8], out: &mut [u8], version: u32,
 ) -> Result<()> {
-    let label = if version == crate::PROTOCOL_VERSION_V2 {
+    let label: &[u8] = if version == crate::PROTOCOL_VERSION_V2 {
         b"quicv2 key"
     } else {
         b"quic key"
@@ -499,7 +534,7 @@ pub fn derive_pkt_iv(
 pub fn derive_pkt_iv_versioned(
     aead: Algorithm, secret: &[u8], out: &mut [u8], version: u32,
 ) -> Result<()> {
-    let label = if version == crate::PROTOCOL_VERSION_V2 {
+    let label: &[u8] = if version == crate::PROTOCOL_VERSION_V2 {
         b"quicv2 iv"
     } else {
         b"quic iv"
