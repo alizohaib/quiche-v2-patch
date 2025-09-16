@@ -365,9 +365,9 @@ pub fn derive_initial_key_material(
     let mut client_hp_key = vec![0; key_len];
 
     derive_client_initial_secret(&initial_secret, &mut secret)?;
-    derive_pkt_key(aead, &secret, &mut client_key)?;
-    derive_pkt_iv(aead, &secret, &mut client_iv)?;
-    derive_hdr_key(aead, &secret, &mut client_hp_key)?;
+    derive_pkt_key_versioned(aead, &secret, &mut client_key, version)?;
+    derive_pkt_iv_versioned(aead, &secret, &mut client_iv, version)?;
+    derive_hdr_key_versioned(aead, &secret, &mut client_hp_key, version)?;
 
     // Server.
     let mut server_key = vec![0; key_len];
@@ -375,9 +375,9 @@ pub fn derive_initial_key_material(
     let mut server_hp_key = vec![0; key_len];
 
     derive_server_initial_secret(&initial_secret, &mut secret)?;
-    derive_pkt_key(aead, &secret, &mut server_key)?;
-    derive_pkt_iv(aead, &secret, &mut server_iv)?;
-    derive_hdr_key(aead, &secret, &mut server_hp_key)?;
+    derive_pkt_key_versioned(aead, &secret, &mut server_key, version)?;
+    derive_pkt_iv_versioned(aead, &secret, &mut server_iv, version)?;
+    derive_hdr_key_versioned(aead, &secret, &mut server_hp_key, version)?;
 
     let (open, seal) = if is_server {
         (
@@ -443,7 +443,17 @@ fn derive_server_initial_secret(prk: &hkdf::Prk, out: &mut [u8]) -> Result<()> {
 pub fn derive_hdr_key(
     aead: Algorithm, secret: &[u8], out: &mut [u8],
 ) -> Result<()> {
-    const LABEL: &[u8] = b"quic hp";
+    derive_hdr_key_versioned(aead, secret, out, crate::PROTOCOL_VERSION_V1)
+}
+
+pub fn derive_hdr_key_versioned(
+    aead: Algorithm, secret: &[u8], out: &mut [u8], version: u32,
+) -> Result<()> {
+    let label = if version == crate::PROTOCOL_VERSION_V2 {
+        b"quicv2 hp"
+    } else {
+        b"quic hp"
+    };
 
     let key_len = aead.key_len();
 
@@ -452,13 +462,23 @@ pub fn derive_hdr_key(
     }
 
     let secret = hkdf::Prk::new_less_safe(aead.get_ring_digest(), secret);
-    hkdf_expand_label(&secret, LABEL, &mut out[..key_len])
+    hkdf_expand_label(&secret, label, &mut out[..key_len])
 }
 
 pub fn derive_pkt_key(
     aead: Algorithm, secret: &[u8], out: &mut [u8],
 ) -> Result<()> {
-    const LABEL: &[u8] = b"quic key";
+    derive_pkt_key_versioned(aead, secret, out, crate::PROTOCOL_VERSION_V1)
+}
+
+pub fn derive_pkt_key_versioned(
+    aead: Algorithm, secret: &[u8], out: &mut [u8], version: u32,
+) -> Result<()> {
+    let label = if version == crate::PROTOCOL_VERSION_V2 {
+        b"quicv2 key"
+    } else {
+        b"quic key"
+    };
 
     let key_len = aead.key_len();
 
@@ -467,13 +487,23 @@ pub fn derive_pkt_key(
     }
 
     let secret = hkdf::Prk::new_less_safe(aead.get_ring_digest(), secret);
-    hkdf_expand_label(&secret, LABEL, &mut out[..key_len])
+    hkdf_expand_label(&secret, label, &mut out[..key_len])
 }
 
 pub fn derive_pkt_iv(
     aead: Algorithm, secret: &[u8], out: &mut [u8],
 ) -> Result<()> {
-    const LABEL: &[u8] = b"quic iv";
+    derive_pkt_iv_versioned(aead, secret, out, crate::PROTOCOL_VERSION_V1)
+}
+
+pub fn derive_pkt_iv_versioned(
+    aead: Algorithm, secret: &[u8], out: &mut [u8], version: u32,
+) -> Result<()> {
+    let label = if version == crate::PROTOCOL_VERSION_V2 {
+        b"quicv2 iv"
+    } else {
+        b"quic iv"
+    };
 
     let nonce_len = aead.nonce_len();
 
@@ -482,7 +512,7 @@ pub fn derive_pkt_iv(
     }
 
     let secret = hkdf::Prk::new_less_safe(aead.get_ring_digest(), secret);
-    hkdf_expand_label(&secret, LABEL, &mut out[..nonce_len])
+    hkdf_expand_label(&secret, label, &mut out[..nonce_len])
 }
 
 fn make_aead_ctx(alg: Algorithm, key: &[u8]) -> Result<EVP_AEAD_CTX> {
