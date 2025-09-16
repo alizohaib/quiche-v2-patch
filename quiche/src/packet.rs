@@ -327,7 +327,17 @@ impl<'a> Header<'a> {
 
         let ty = if version == 0 {
             Type::VersionNegotiation
+        } else if version == crate::PROTOCOL_VERSION_V2 {
+            // QUIC v2 uses different packet type encodings (RFC 9369)
+            match (first & TYPE_MASK) >> 4 {
+                0x01 => Type::Initial,    // v2: Initial = 01
+                0x02 => Type::ZeroRTT,    // v2: 0-RTT = 10  
+                0x03 => Type::Handshake,  // v2: Handshake = 11
+                0x00 => Type::Retry,      // v2: Retry = 00
+                _ => return Err(Error::InvalidPacket),
+            }
         } else {
+            // QUIC v1 and draft versions use standard encodings
             match (first & TYPE_MASK) >> 4 {
                 0x00 => Type::Initial,
                 0x01 => Type::ZeroRTT,
@@ -424,12 +434,24 @@ impl<'a> Header<'a> {
         }
 
         // Encode long header.
-        let ty: u8 = match self.ty {
-            Type::Initial => 0x00,
-            Type::ZeroRTT => 0x01,
-            Type::Handshake => 0x02,
-            Type::Retry => 0x03,
-            _ => return Err(Error::InvalidPacket),
+        let ty: u8 = if self.version == crate::PROTOCOL_VERSION_V2 {
+            // QUIC v2 uses different packet type encodings (RFC 9369)
+            match self.ty {
+                Type::Initial => 0x01,    // v2: Initial = 01
+                Type::ZeroRTT => 0x02,    // v2: 0-RTT = 10
+                Type::Handshake => 0x03,  // v2: Handshake = 11
+                Type::Retry => 0x00,      // v2: Retry = 00
+                _ => return Err(Error::InvalidPacket),
+            }
+        } else {
+            // QUIC v1 and draft versions use standard encodings
+            match self.ty {
+                Type::Initial => 0x00,
+                Type::ZeroRTT => 0x01,
+                Type::Handshake => 0x02,
+                Type::Retry => 0x03,
+                _ => return Err(Error::InvalidPacket),
+            }
         };
 
         first |= FORM_BIT | FIXED_BIT | (ty << 4);
